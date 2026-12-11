@@ -96,6 +96,7 @@ export const aulaApi = {
     nombre: string;
     correo: string;
     contrasena: string;
+    confirmacion: string;
     generacion: number;
   }) =>
     request<void>(

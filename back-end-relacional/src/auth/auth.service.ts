@@ -1,4 +1,9 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Administrador } from '../administrador/administrador.entity.js';
@@ -84,12 +89,69 @@ export class AuthService {
     nombre: string;
     correo: string;
     contrasena: string;
+    confirmacion: string;
     generacion: number;
   }): Promise<void> {
+    const nombre = typeof data.nombre === 'string' ? data.nombre.trim() : '';
+    if (!nombre) {
+      throw new BadRequestException('Debes ingresar tu nombre completo.');
+    }
+    if (nombre.length > 80) {
+      throw new BadRequestException(
+        'El nombre no puede tener más de 80 caracteres.',
+      );
+    }
+
+    const correo =
+      typeof data.correo === 'string' ? data.correo.trim().toLowerCase() : '';
+    if (
+      !/^[a-z0-9]+(?:\.[a-z0-9]+)+@estudiantes\.uv\.cl$/.test(correo)
+    ) {
+      throw new BadRequestException(
+        'El correo debe usar el formato nombre.apellido@estudiantes.uv.cl.',
+      );
+    }
+
+    if (
+      typeof data.contrasena !== 'string' ||
+      data.contrasena.length < 6 ||
+      data.contrasena.length > 128
+    ) {
+      throw new BadRequestException(
+        'La contraseña debe tener entre 6 y 128 caracteres.',
+      );
+    }
+    if (data.contrasena !== data.confirmacion) {
+      throw new BadRequestException('Las contraseñas no coinciden.');
+    }
+
+    const currentYear = new Date().getFullYear();
+    if (
+      !Number.isInteger(data.generacion) ||
+      data.generacion < 2000 ||
+      data.generacion > currentYear
+    ) {
+      throw new BadRequestException(
+        `La generación debe ser un año completo entre 2000 y ${currentYear}.`,
+      );
+    }
+
+    const [existingStudent, existingSecretary, existingAdministrator] =
+      await Promise.all([
+        this.estudiantes.findOneBy({ Correo: correo }),
+        this.secretarias.findOneBy({ Correo: correo }),
+        this.administradores.findOneBy({ Correo: correo }),
+      ]);
+    if (existingStudent || existingSecretary || existingAdministrator) {
+      throw new ConflictException(
+        'Ese correo ya está registrado en otra cuenta. Usa un correo distinto.',
+      );
+    }
+
     await this.estudiantes.save(
       this.estudiantes.create({
-        Correo: data.correo,
-        Nombre: data.nombre,
+        Correo: correo,
+        Nombre: nombre,
         Contrasena: hashPassword(data.contrasena),
         Generacion: data.generacion,
       }),

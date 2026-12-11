@@ -4,7 +4,7 @@ const SESSION_KEY = 'aula_uv_session';
 const demoAccounts = [
   {
     nombre: 'Estudiante UV',
-    correo: 'estudiante@alumnos.uv.cl',
+    correo: 'estudiante.uv@estudiantes.uv.cl',
     contrasena: 'aula123',
     rol: 'estudiante',
   },
@@ -124,17 +124,22 @@ function registerView() {
 
       <label>
         Correo institucional
-        <input type="email" name="correo" required autocomplete="email" placeholder="nombre@alumnos.uv.cl" />
+        <input type="email" name="correo" required autocomplete="email" pattern="[a-zA-Z0-9]+(?:\.[a-zA-Z0-9]+)+@estudiantes\.uv\.cl" placeholder="nombre.apellido@estudiantes.uv.cl" />
+      </label>
+
+      <label>
+        Generación (año de ingreso)
+        <input type="number" name="generacion" required min="2000" max="${new Date().getFullYear()}" step="1" placeholder="Ej. ${new Date().getFullYear()}" />
       </label>
 
       <label>
         Contraseña
-        <input type="password" name="contrasena" required minlength="6" autocomplete="new-password" />
+        <input type="password" name="contrasena" required minlength="6" maxlength="128" autocomplete="new-password" />
       </label>
 
       <label>
         Repetir contraseña
-        <input type="password" name="confirmacion" required minlength="6" autocomplete="new-password" />
+        <input type="password" name="confirmacion" required minlength="6" maxlength="128" autocomplete="new-password" />
       </label>
 
       <div class="auth-feedback" data-auth-feedback aria-live="polite"></div>
@@ -237,9 +242,32 @@ export function renderAccess(container, onAuthenticated) {
         const correo = String(data.get('correo') || '').trim().toLowerCase();
         const contrasena = String(data.get('contrasena') || '');
         const confirmacion = String(data.get('confirmacion') || '');
+        const generacion = Number(data.get('generacion'));
+        const currentYear = new Date().getFullYear();
+
+        if (!nombre) {
+          showFeedback(container, 'Debes ingresar tu nombre completo.');
+          return;
+        }
+        if (nombre.length > 80) {
+          showFeedback(container, 'El nombre no puede tener más de 80 caracteres.');
+          return;
+        }
+        if (!/^[a-z0-9]+(?:\.[a-z0-9]+)+@estudiantes\.uv\.cl$/.test(correo)) {
+          showFeedback(container, 'El correo debe tener el formato nombre.apellido@estudiantes.uv.cl.');
+          return;
+        }
+        if (contrasena.length < 6 || contrasena.length > 128) {
+          showFeedback(container, 'La contraseña debe tener entre 6 y 128 caracteres.');
+          return;
+        }
 
         if (contrasena !== confirmacion) {
           showFeedback(container, 'Las contraseñas no coinciden.');
+          return;
+        }
+        if (!Number.isInteger(generacion) || generacion < 2000 || generacion > currentYear) {
+          showFeedback(container, `La generación debe ser un año entre 2000 y ${currentYear}.`);
           return;
         }
 
@@ -253,7 +281,7 @@ export function renderAccess(container, onAuthenticated) {
           return;
         }
 
-        const account = { nombre, correo, contrasena, rol: 'estudiante' };
+        const account = { nombre, correo, contrasena, generacion, rol: 'estudiante' };
         accounts.push(account);
         saveRegisteredAccounts(accounts);
         onAuthenticated(setSession(account));

@@ -24,6 +24,7 @@ export class AuthController {
       nombre: string;
       correo: string;
       contrasena: string;
+      confirmacion: string;
       generacion: number;
     },
   ) {

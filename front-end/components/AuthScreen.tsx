@@ -46,23 +46,21 @@ export default function AuthScreen() {
   async function handleRegister(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    const nombre = String(form.get('nombre') ?? '');
+    const correo = String(form.get('correo') ?? '');
     const contrasena = String(form.get('contrasena') ?? '');
     const confirmacion = String(form.get('confirmacion') ?? '');
-
-    if (contrasena !== confirmacion) {
-      setKind('error');
-      setFeedback('Las contraseñas no coinciden.');
-      return;
-    }
+    const generacion = Number(form.get('generacion'));
 
     setBusy(true);
     setFeedback('');
 
     const result = await registerStudent({
-      nombre: String(form.get('nombre') ?? '').trim(),
-      correo: String(form.get('correo') ?? '').trim(),
+      nombre,
+      correo,
       contrasena,
-      generacion: Number(form.get('generacion')),
+      confirmacion,
+      generacion,
     });
 
     setBusy(false);
@@ -231,10 +229,10 @@ export default function AuthScreen() {
                 <p>Las cuentas de Secretaría son creadas por Administración.</p>
               </div>
 
-              <form className="auth-form" onSubmit={handleRegister}>
+              <form className="auth-form" onSubmit={handleRegister} noValidate>
                 <label>
                   Nombre completo
-                  <input name="nombre" required maxLength={80} autoComplete="name" />
+                  <input name="nombre" autoComplete="name" />
                 </label>
 
                 <label>
@@ -242,8 +240,7 @@ export default function AuthScreen() {
                   <input
                     type="email"
                     name="correo"
-                    required
-                    placeholder="nombre@alumnos.uv.cl"
+                    placeholder="nombre.apellido@estudiantes.uv.cl"
                     autoComplete="email"
                   />
                 </label>
@@ -253,10 +250,7 @@ export default function AuthScreen() {
                   <input
                     type="number"
                     name="generacion"
-                    required
-                    min={2000}
-                    max={2100}
-                    placeholder="Ej. 2026"
+                    placeholder={`Ej. ${new Date().getFullYear()}`}
                   />
                 </label>
 
@@ -265,8 +259,6 @@ export default function AuthScreen() {
                   <input
                     type="password"
                     name="contrasena"
-                    required
-                    minLength={6}
                     autoComplete="new-password"
                   />
                 </label>
@@ -276,8 +268,6 @@ export default function AuthScreen() {
                   <input
                     type="password"
                     name="confirmacion"
-                    required
-                    minLength={6}
                     autoComplete="new-password"
                   />
                 </label>

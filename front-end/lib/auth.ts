@@ -119,6 +119,7 @@ export async function registerStudent(data: {
   nombre: string;
   correo: string;
   contrasena: string;
+  confirmacion: string;
   generacion: number;
 }): Promise<ActionResult & { session?: Session }> {
   try {

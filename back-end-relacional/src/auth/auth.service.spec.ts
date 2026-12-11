@@ -1,4 +1,5 @@
 import type { Repository } from 'typeorm';
+import { ConflictException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { Administrador } from '../administrador/administrador.entity.js';
 import { Estudiante } from '../estudiante/estudiante.entity.js';
@@ -160,20 +161,83 @@ describe('AuthService', () => {
 
     const result = await service.registerStudent({
       nombre: 'Nueva Estudiante',
-      correo: 'nueva@alumnos.uv.cl',
-      contrasena: 'x',
-      generacion: 2026,
+      correo: 'nueva.estudiante@estudiantes.uv.cl',
+      contrasena: 'clave-segura',
+      confirmacion: 'clave-segura',
+      generacion: new Date().getFullYear(),
     });
 
     expect(result).toBeUndefined();
     const createdStudent = studentCreate.mock.results[0].value;
     expect(createdStudent).toMatchObject({
-      Correo: 'nueva@alumnos.uv.cl',
+      Correo: 'nueva.estudiante@estudiantes.uv.cl',
       Nombre: 'Nueva Estudiante',
-      Generacion: 2026,
+      Generacion: new Date().getFullYear(),
     });
     expect(createdStudent).not.toHaveProperty('Sede');
     expect(createdStudent.Contrasena).toMatch(/^scrypt\$/);
     expect(studentSave).toHaveBeenCalledWith(createdStudent);
+  });
+
+  it.each([
+    [
+      { nombre: '', correo: 'nueva.estudiante@estudiantes.uv.cl', contrasena: 'clave-segura', confirmacion: 'clave-segura', generacion: new Date().getFullYear() },
+      'Debes ingresar tu nombre completo.',
+    ],
+    [
+      { nombre: 'N'.repeat(81), correo: 'nueva.estudiante@estudiantes.uv.cl', contrasena: 'clave-segura', confirmacion: 'clave-segura', generacion: new Date().getFullYear() },
+      'El nombre no puede tener más de 80 caracteres.',
+    ],
+    [
+      { nombre: 'Nueva Estudiante', correo: 'nueva@alumnos.uv.cl', contrasena: 'clave-segura', confirmacion: 'clave-segura', generacion: new Date().getFullYear() },
+      'El correo debe usar el formato nombre.apellido@estudiantes.uv.cl.',
+    ],
+    [
+      { nombre: 'Nueva Estudiante', correo: 'nueva.estudiante@estudiantes.uv.cl', contrasena: 'x', confirmacion: 'x', generacion: new Date().getFullYear() },
+      'La contraseña debe tener entre 6 y 128 caracteres.',
+    ],
+    [
+      { nombre: 'Nueva Estudiante', correo: 'nueva.estudiante@estudiantes.uv.cl', contrasena: 'clave-segura', confirmacion: 'clave-segura', generacion: 1999 },
+      `La generación debe ser un año completo entre 2000 y ${new Date().getFullYear()}.`,
+    ],
+    [
+      { nombre: 'Nueva Estudiante', correo: 'nueva.estudiante@estudiantes.uv.cl', contrasena: 'clave-segura', confirmacion: 'otra-clave', generacion: new Date().getFullYear() },
+      'Las contraseñas no coinciden.',
+    ],
+  ])('rejects invalid student registration data', async (data, message) => {
+    const { service } = createService();
+
+    await expect(service.registerStudent(data)).rejects.toThrow(message);
+  });
+
+  it('rejects a student email already used by another role', async () => {
+    const {
+      service,
+      administratorFindOneBy,
+    } = createService();
+    administratorFindOneBy.mockResolvedValue({
+      Correo: 'nueva.estudiante@estudiantes.uv.cl',
+    });
+
+    let error: unknown;
+    try {
+      await service.registerStudent({
+        nombre: 'Nueva Estudiante',
+        correo: 'nueva.estudiante@estudiantes.uv.cl',
+        contrasena: 'clave-segura',
+        confirmacion: 'clave-segura',
+        generacion: new Date().getFullYear(),
+      });
+    } catch (caught) {
+      error = caught;
+    }
+
+    expect(error).toBeInstanceOf(ConflictException);
+    if (error instanceof ConflictException) {
+      expect(error.getStatus()).toBe(409);
+      expect(error.message).toBe(
+        'Ese correo ya está registrado en otra cuenta. Usa un correo distinto.',
+      );
+    }
   });
 });
