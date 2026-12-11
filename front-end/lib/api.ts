@@ -171,4 +171,22 @@ export const aulaApi = {
       },
       RELATIONAL_API_URL,
     ),
+  actualizarSecretaria: (
+    correo: string,
+    data: { nombre: string; sede: string; contrasena?: string },
+  ) =>
+    request<SecretaryAccount>(
+      `/secretarias/${encodeURIComponent(correo)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      },
+      RELATIONAL_API_URL,
+    ),
+  eliminarSecretaria: (correo: string) =>
+    request<{ deleted: boolean }>(
+      `/secretarias/${encodeURIComponent(correo)}`,
+      { method: 'DELETE' },
+      RELATIONAL_API_URL,
+    ),
 };

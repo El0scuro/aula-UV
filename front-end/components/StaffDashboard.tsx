@@ -37,6 +37,8 @@ export default function StaffDashboard({ session, mode }: StaffDashboardProps) {
   const [roomRows, setRoomRows] = useState<Room[]>([]);
   const [reportRows, setReportRows] = useState<RoomReportItem[]>([]);
   const [secretaryRows, setSecretaryRows] = useState<SecretaryAccount[]>([]);
+  const [editingSecretary, setEditingSecretary] =
+    useState<SecretaryAccount | null>(null);
   const [editingClass, setEditingClass] = useState<ClassBlock | null>(null);
   const [editingRoom, setEditingRoom] = useState<Room | null>(null);
   const [message, setMessage] = useState('');
@@ -205,6 +207,74 @@ export default function StaffDashboard({ session, mode }: StaffDashboardProps) {
     }
   }
 
+  async function updateSecretary(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editingSecretary) return;
+
+    const data = new FormData(event.currentTarget);
+    const nombre = String(data.get('nombre') ?? '').trim();
+    const sede = String(data.get('sede') ?? '').trim();
+    const contrasena = String(data.get('contrasena') ?? '');
+    if (
+      !window.confirm(
+        `¿Confirmas los cambios para la cuenta ${editingSecretary.correo}?`,
+      )
+    ) {
+      return;
+    }
+
+    try {
+      const updated = await aulaApi.actualizarSecretaria(
+        editingSecretary.correo,
+        {
+          nombre,
+          sede,
+          ...(contrasena ? { contrasena } : {}),
+        },
+      );
+      setSecretaryRows((current) =>
+        current.map((account) =>
+          account.correo === editingSecretary.correo ? updated : account,
+        ),
+      );
+      setEditingSecretary(null);
+      setMessage('Cuenta de Secretaría actualizada correctamente.');
+    } catch (error) {
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : 'No se pudo actualizar la cuenta de Secretaría.',
+      );
+    }
+  }
+
+  async function deleteSecretary(account: SecretaryAccount) {
+    if (
+      !window.confirm(
+        `¿Confirmas que deseas eliminar la cuenta de ${account.nombre} (${account.correo})?`,
+      )
+    ) {
+      return;
+    }
+
+    try {
+      await aulaApi.eliminarSecretaria(account.correo);
+      setSecretaryRows((current) =>
+        current.filter((item) => item.correo !== account.correo),
+      );
+      if (editingSecretary?.correo === account.correo) {
+        setEditingSecretary(null);
+      }
+      setMessage('Cuenta de Secretaría eliminada.');
+    } catch (error) {
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : 'No se pudo eliminar la cuenta de Secretaría.',
+      );
+    }
+  }
+
   return (
     <DashboardShell
       session={session}
@@ -249,7 +319,15 @@ export default function StaffDashboard({ session, mode }: StaffDashboardProps) {
         <SecretaryManagement
           rows={secretaryRows}
           loading={loading}
+          editing={editingSecretary}
+          onEdit={(account) => {
+            setEditingSecretary(account);
+            setMessage('');
+          }}
+          onCancelEdit={() => setEditingSecretary(null)}
           onSubmit={addSecretary}
+          onUpdate={updateSecretary}
+          onDelete={deleteSecretary}
         />
       )}
 
@@ -612,13 +690,23 @@ function RoomManagement({
 type SecretaryManagementProps = {
   rows: SecretaryAccount[];
   loading: boolean;
+  editing: SecretaryAccount | null;
+  onEdit: (account: SecretaryAccount) => void;
+  onCancelEdit: () => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  onUpdate: (event: FormEvent<HTMLFormElement>) => void;
+  onDelete: (account: SecretaryAccount) => void;
 };
 
 function SecretaryManagement({
   rows,
   loading,
+  editing,
+  onEdit,
+  onCancelEdit,
   onSubmit,
+  onUpdate,
+  onDelete,
 }: SecretaryManagementProps) {
   return (
     <>
@@ -627,6 +715,54 @@ function SecretaryManagement({
         title="Cuentas de Secretaría"
         text="Las cuentas de Secretaría son creadas por el administrador del sistema."
       />
+
+      {editing && (
+        <section className="form-section">
+          <h2>Editar cuenta de Secretaría</h2>
+          <form key={editing.correo} className="form-grid" onSubmit={onUpdate}>
+            <label>
+              Nombre completo
+              <input
+                name="nombre"
+                required
+                maxLength={80}
+                defaultValue={editing.nombre}
+              />
+            </label>
+            <label>
+              Sede
+              <input
+                name="sede"
+                required
+                maxLength={100}
+                defaultValue={editing.sede}
+              />
+            </label>
+            <label>
+              Nueva contraseña (opcional)
+              <input
+                type="password"
+                name="contrasena"
+                minLength={6}
+                maxLength={128}
+                autoComplete="new-password"
+              />
+            </label>
+            <div className="form-actions">
+              <button
+                type="button"
+                className="secondary"
+                onClick={onCancelEdit}
+              >
+                Cancelar
+              </button>
+              <button className="primary" type="submit">
+                Guardar cambios
+              </button>
+            </div>
+          </form>
+        </section>
+      )}
 
       <section className="form-section">
         <h2>Crear cuenta</h2>
@@ -679,6 +815,7 @@ function SecretaryManagement({
                   <th>Nombre</th>
                   <th>Correo</th>
                   <th>Sede</th>
+                  <th>Acciones</th>
                 </tr>
               </thead>
               <tbody>
@@ -687,6 +824,24 @@ function SecretaryManagement({
                     <td>{account.nombre}</td>
                     <td>{account.correo}</td>
                     <td>{account.sede}</td>
+                    <td>
+                      <div className="row-actions">
+                        <button
+                          type="button"
+                          className="secondary"
+                          onClick={() => onEdit(account)}
+                        >
+                          Editar
+                        </button>
+                        <button
+                          type="button"
+                          className="danger"
+                          onClick={() => onDelete(account)}
+                        >
+                          Eliminar
+                        </button>
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>

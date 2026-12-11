@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -98,6 +99,92 @@ export class SecretariaService {
       sede,
       rol: 'secretaria' as const,
     };
+  }
+
+  async update(
+    correo: string,
+    data: { nombre?: string; contrasena?: string; sede?: string },
+  ) {
+    const account = await this.secretarias.findOneBy({
+      Correo: correo.trim().toLowerCase(),
+    });
+    if (!account) {
+      throw new NotFoundException(
+        'No existe una cuenta de Secretaría con ese correo.',
+      );
+    }
+
+    const hasNombre =
+      typeof data === 'object' &&
+      data !== null &&
+      Object.prototype.hasOwnProperty.call(data, 'nombre');
+    const hasSede =
+      typeof data === 'object' &&
+      data !== null &&
+      Object.prototype.hasOwnProperty.call(data, 'sede');
+    const hasContrasena = Object.prototype.hasOwnProperty.call(
+      data ?? {},
+      'contrasena',
+    );
+    if (!hasNombre && !hasSede && !hasContrasena) {
+      throw new BadRequestException(
+        'Debes enviar al menos un dato para actualizar.',
+      );
+    }
+
+    if (hasNombre) {
+      const nombre = typeof data.nombre === 'string' ? data.nombre.trim() : '';
+      if (!nombre || nombre.length > 80) {
+        throw new BadRequestException(
+          'El nombre es obligatorio y no debe superar 80 caracteres.',
+        );
+      }
+      account.Nombre = nombre;
+    }
+
+    if (hasSede) {
+      const sede = typeof data.sede === 'string' ? data.sede.trim() : '';
+      if (!sede || sede.length > 100) {
+        throw new BadRequestException(
+          'La sede es obligatoria y no debe superar 100 caracteres.',
+        );
+      }
+      account.Sede = sede;
+    }
+
+    if (hasContrasena) {
+      if (
+        typeof data.contrasena !== 'string' ||
+        data.contrasena.length < 6 ||
+        data.contrasena.length > 128
+      ) {
+        throw new BadRequestException(
+          'La contraseña debe tener entre 6 y 128 caracteres.',
+        );
+      }
+      account.Contrasena = hashPassword(data.contrasena);
+    }
+
+    const saved = await this.secretarias.save(account);
+    return {
+      correo: saved.Correo,
+      nombre: saved.Nombre || 'Secretaría',
+      sede: saved.Sede,
+      rol: 'secretaria' as const,
+    };
+  }
+
+  async remove(correo: string) {
+    const result = await this.secretarias.delete({
+      Correo: correo.trim().toLowerCase(),
+    });
+    if (!result.affected) {
+      throw new NotFoundException(
+        'No existe una cuenta de Secretaría con ese correo.',
+      );
+    }
+
+    return { deleted: true };
   }
 
   private isDuplicateEntryError(error: unknown): boolean {

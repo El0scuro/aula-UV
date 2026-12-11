@@ -19,4 +19,4 @@ CREATE TABLE `usuario` (
 INSERT INTO `usuario`
   (`Correo`, `Nombre`, `Sede`, `Contrasena`)
 VALUES
-  ('administrador@uv.cl', 'administrador1', 'valparaiso', 'scrypt$tkjbHyksG_RvytslzI2Tig$DazGQXDB-k4Wn6foFyzt4AIX79azGp4epjpRFBYPIwy9R7eTFFIMExTHgAIKg612p67hY9G8Z5eL6tO1TBURqQ');
+  ('administrador@uv.cl', 'administrador1', 'valparaiso', 'scrypt$kMoSr61UmK9kSL404zbClQ$pxG-0YTR3OdRZXJ9o4ZheFbQLVrmz5RwVdwmRUoBRhJlS9TfIzXeWZTGMWZhzuTEjC9j9dnzBL6gXYWYEa8BSw');

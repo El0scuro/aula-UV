@@ -4,3 +4,9 @@ export class SecretariaDto {
   contrasena!: string;
   sede!: string;
 }
+
+export class ActualizarSecretariaDto {
+  nombre?: string;
+  contrasena?: string;
+  sede?: string;
+}
