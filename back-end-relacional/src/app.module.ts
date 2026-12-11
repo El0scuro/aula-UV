@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Logger, Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppController } from './app.controller.js';
@@ -12,6 +12,16 @@ import { AuthModule } from './auth/auth.module.js';
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
+      validate: (config: Record<string, unknown>) => {
+        const secret = config.AUTH_TOKEN_SECRET;
+        if (typeof secret !== 'string' || secret.trim().length === 0) {
+          const message =
+            'AUTH_TOKEN_SECRET es requerido. Crealo o agregale un valor antes de inicializar el back-end relacional.';
+          Logger.error(message);
+          throw new Error(message);
+        }
+        return config;
+      },
     }),
     AdministradorModule,
     EstudianteModule,

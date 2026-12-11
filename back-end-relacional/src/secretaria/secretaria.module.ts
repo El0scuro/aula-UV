@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AdministratorGuard } from '../auth/auth.guard.js';
 import { Administrador } from '../administrador/administrador.entity.js';
 import { Estudiante } from '../estudiante/estudiante.entity.js';
 import { SecretariaController } from './secretaria.controller.js';
@@ -13,7 +14,7 @@ import { SecretariaService } from './secretaria.service.js';
     TypeOrmModule.forFeature([Administrador], 'administrador'),
   ],
   controllers: [SecretariaController],
-  providers: [SecretariaService],
+  providers: [SecretariaService, AdministratorGuard],
   exports: [SecretariaService],
 })
 export class SecretariaModule {}

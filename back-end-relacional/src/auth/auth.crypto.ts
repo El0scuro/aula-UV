@@ -23,6 +23,59 @@ export interface AccessTokenPayload {
   exp: number;
 }
 
+export function verifyAccessToken(
+  token: string,
+): AccessTokenPayload | null {
+  const [encodedPayload, encodedSignature, extra] = token.split('.');
+  const secret = process.env.AUTH_TOKEN_SECRET;
+  if (!encodedPayload || !encodedSignature || extra !== undefined || !secret) {
+    return null;
+  }
+
+  const expectedSignature = createHmac('sha256', secret)
+    .update(encodedPayload)
+    .digest();
+  const actualSignature = Buffer.from(encodedSignature, 'base64url');
+  if (
+    actualSignature.length !== expectedSignature.length ||
+    !timingSafeEqual(actualSignature, expectedSignature)
+  ) {
+    return null;
+  }
+
+  let payload: unknown;
+  try {
+    payload = JSON.parse(
+      Buffer.from(encodedPayload, 'base64url').toString('utf8'),
+    );
+  } catch {
+    return null;
+  }
+
+  if (
+    typeof payload !== 'object' ||
+    payload === null ||
+    !('sub' in payload) ||
+    typeof payload.sub !== 'string' ||
+    !('correo' in payload) ||
+    typeof payload.correo !== 'string' ||
+    !('nombre' in payload) ||
+    typeof payload.nombre !== 'string' ||
+    !('rol' in payload) ||
+    (payload.rol !== 'estudiante' &&
+      payload.rol !== 'secretaria' &&
+      payload.rol !== 'administrador') ||
+    !('exp' in payload) ||
+    typeof payload.exp !== 'number' ||
+    !Number.isFinite(payload.exp) ||
+    payload.exp <= Math.floor(Date.now() / 1000)
+  ) {
+    return null;
+  }
+
+  return payload as AccessTokenPayload;
+}
+
 export function hashPassword(password: string): string {
   const salt = randomBytes(16);
   const key = scryptSync(password, salt, PASSWORD_KEY_LENGTH);
